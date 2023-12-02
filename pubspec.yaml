@@ -1,5 +1,5 @@
-name: p01
-description: A sample command-line application.
+name: aoc_2023
+description: https://adventofcode.com/2023
 version: 1.0.0
 # repository: https://github.com/my_org/my_repo
 
