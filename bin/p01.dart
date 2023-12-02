@@ -21,18 +21,39 @@ treb7uchet
 In this example, the calibration values of these four lines are 12, 38, 15, and 77. Adding these together produces 142.
 
 Consider your entire calibration document. What is the sum of all of the calibration values?
+
+--- Part Two ---
+Your calculation isn't quite right. It looks like some of the digits are actually spelled out with letters: one, two, three, four, five, six, seven, eight, and nine also count as valid "digits".
+
+Equipped with this new information, you now need to find the real first and last digit on each line. For example:
+
+two1nine
+eightwothree
+abcone2threexyz
+xtwone3four
+4nineeightseven2
+zoneight234
+7pqrstsixteen
+In this example, the calibration values are 29, 83, 13, 24, 42, 14, and 76. Adding these together produces 281.
+
+What is the sum of all of the calibration values?
 */
 
 void main(List<String> arguments) {
   int total = 0;
+  final regex = RegExp('(?=(\\d|${digits.keys.reduce((value, e) => '$value|$e')}))');
 
   for (final line in input.split('\n')) {
-    final digits = RegExp(r'\d').allMatches(line);
-    final first = (digits.firstOrNull?.group(0));
-    final last = digits.lastOrNull?.group(0);
+    final digits = regex.allMatches(line);
+    final first = digits.firstOrNull?.group(1);
+    final last = digits.lastOrNull?.group(1);
     if (first == null || last == null) continue;
 
-    final calibrationValue = int.tryParse(first + last);
+    final firstDigit = getDigit(first);
+    final lastDigit = getDigit(last);
+    if (firstDigit == null || lastDigit == null) continue;
+
+    final calibrationValue = int.tryParse(firstDigit.toString() + lastDigit.toString());
     if (calibrationValue != null) {
       total += calibrationValue;
     }
@@ -40,6 +61,38 @@ void main(List<String> arguments) {
 
   print(total);
 }
+
+int? getDigit(String value) {
+  final parsedInt = int.tryParse(value);
+  if (parsedInt != null) {
+    return parsedInt;
+  }
+
+  return digits[value];
+}
+
+const digits = {
+  'one': 1,
+  'two': 2,
+  'three': 3,
+  'four': 4,
+  'five': 5,
+  'six': 6,
+  'seven': 7,
+  'eight': 8,
+  'nine': 9,
+};
+
+// spell-checker: disable
+const testInput = '''
+two1nine
+eightwothree
+abcone2threexyz
+xtwone3four
+4nineeightseven2
+zoneight234
+7pqrstsixteen
+''';
 
 // spell-checker: disable
 const input = '''
@@ -1042,4 +1095,5 @@ ndtvfive2brkzntrjjl179
 nine5fivecgfsbvbtsn57five7djxlclnfv
 2gzqrfldtlpeight3fivencmlmffivevqkhncfm
 7bbfbcvh6
-ffnrprtnine1tjznmckv5sixczv''';
+ffnrprtnine1tjznmckv5sixczv
+''';
