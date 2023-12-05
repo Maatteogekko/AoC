@@ -66,8 +66,8 @@ void main(List<String> args) {
     final line = lines[i];
 
     for (final symbol in symbolRegex.allMatches(line)) {
-      final index = symbol.end;
-      if (line.characters.elementAt(index - 1) != '*') continue;
+      final index = symbol.start;
+      if (line.characters.elementAt(index) != '*') continue;
 
       final numbers = findNumbers(index, i);
       if (numbers.isEmpty) continue;
@@ -126,7 +126,7 @@ List<int> expand(int lineNumber, int index) {
   final List<String> leftNumbers = [];
   final List<String> rightNumbers = [];
 
-  int i = index - 1;
+  int i = index;
   while (i >= 0 && int.tryParse(line.characters.elementAt(i)) != null) {
     if (selectedIndexes.contains(globalIndex(i))) {
       i--;
@@ -139,7 +139,7 @@ List<int> expand(int lineNumber, int index) {
     i--;
   }
 
-  i = index - 1;
+  i = index;
   while (i < lineLength && int.tryParse(line.characters.elementAt(i)) != null) {
     if (selectedIndexes.contains(globalIndex(i))) {
       i++;
