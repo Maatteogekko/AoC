@@ -93,12 +93,27 @@ Seed 13, soil 13, fertilizer 52, water 41, light 34, temperature 34, humidity 35
 So, the lowest location number in this example is 35.
 
 What is the lowest location number that corresponds to any of the initial seed numbers?
+
+--- Part Two ---
+Everyone will starve if you only plant such a small number of seeds. Re-reading the almanac, it looks like the seeds: line actually describes ranges of seed numbers.
+
+The values on the initial seeds: line come in pairs. Within each pair, the first value is the start of the range and the second value is the length of the range. So, in the first line of the example above:
+
+seeds: 79 14 55 13
+This line describes two ranges of seed numbers to be planted in the garden. The first range starts with seed number 79 and contains 14 values: 79, 80, ..., 91, 92. The second range starts with seed number 55 and contains 13 values: 55, 56, ..., 66, 67.
+
+Now, rather than considering four seed numbers, you need to consider a total of 27 seed numbers.
+
+In the above example, the lowest location number can be obtained from seed number 82, which corresponds to soil 84, fertilizer 84, water 84, light 77, temperature 45, humidity 46, and location 46. So, the lowest location number is 46.
+
+Consider all of the initial seed numbers listed in the ranges on the first line of the almanac. What is the lowest location number that corresponds to any of the initial seed numbers?
 */
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:collection/collection.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final regex = RegExp(
     r'seeds: ([\d ]+)\n\nseed-to-soil map:\n([\d \n]+)\n\nsoil-to-fertilizer map:\n([\d \n]+)\n\nfertilizer-to-water map:\n([\d \n]+)\n\nwater-to-light map:\n([\d \n]+)\n\nlight-to-temperature map:\n([\d \n]+)\n\ntemperature-to-humidity map:\n([\d \n]+)\n\nhumidity-to-location map:\n([\d \n]+)',
   );
@@ -123,7 +138,18 @@ void main(List<String> args) {
       temperatureToHumidityString == null ||
       humidityToLocationString == null) exit(1);
 
-  final seeds = seedsString.split(' ').map(int.tryParse).nonNulls;
+  final seedRanges = seedsString
+      .split(' ')
+      .map(int.tryParse)
+      .nonNulls
+      .slices(2)
+      .map(
+        (e) => e.length != 2
+            ? throw Exception('invalid seed range')
+            : (start: e.first, length: e.last),
+      )
+      .toList();
+
   final seedToSoilMap = AlmanacMap.fromString(seedToSoilString);
   final soilToFertilizerMap = AlmanacMap.fromString(soilToFertilizerString);
   final fertilizerToWaterMap = AlmanacMap.fromString(fertilizerToWaterString);
@@ -132,23 +158,48 @@ void main(List<String> args) {
   final temperatureToHumidityMap = AlmanacMap.fromString(temperatureToHumidityString);
   final humidityToLocationMap = AlmanacMap.fromString(humidityToLocationString);
 
-  final locations = seeds
-      .map(
-        (e) => humidityToLocationMap.map(
-          temperatureToHumidityMap.map(
-            lightToTemperatureMap.map(
-              waterToLightMap.map(
-                fertilizerToWaterMap.map(
-                  soilToFertilizerMap.map(
-                    seedToSoilMap.map(e),
+  List<int> processRange(int start, int length) {
+    return () sync* {
+      for (var i = 0; i < length; i++) {
+        yield start + i;
+      }
+    }()
+        .map(
+          (e) => humidityToLocationMap.map(
+            temperatureToHumidityMap.map(
+              lightToTemperatureMap.map(
+                waterToLightMap.map(
+                  fertilizerToWaterMap.map(
+                    soilToFertilizerMap.map(
+                      seedToSoilMap.map(e),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      )
-      .toList();
+        )
+        .toList();
+  }
+
+  final locations = <int>[];
+  final futures = <Future>[];
+  for (var i = 0; i < seedRanges.length; i++) {
+    final range = seedRanges[i];
+    print('processing range $i');
+
+    futures.add(
+      Isolate.run(
+        () => processRange(range.start, range.length),
+      ).then(
+        (value) {
+          locations.add(value.min);
+          print('processed range $i');
+        },
+      ),
+    );
+  }
+  await Future.wait(futures);
 
   print(locations.min);
 }
