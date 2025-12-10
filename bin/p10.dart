@@ -92,8 +92,101 @@ Here are the distances for each tile on that loop:
 14567
 23...
 Find the single giant loop starting at S. How many steps along the loop does it take to get from the starting position to the point farthest from the starting position?
+
+--- Part Two ---
+You quickly reach the farthest point of the loop, but the animal never emerges. Maybe its nest is within the area enclosed by the loop?
+
+To determine whether it's even worth taking the time to search for such a nest, you should calculate how many tiles are contained within the loop. For example:
+
+...........
+.S-------7.
+.|F-----7|.
+.||.....||.
+.||.....||.
+.|L-7.F-J|.
+.|..|.|..|.
+.L--J.L--J.
+...........
+The above loop encloses merely four tiles - the two pairs of . in the southwest and southeast (marked I below). The middle . tiles (marked O below) are not in the loop. Here is the same loop again with those regions marked:
+
+...........
+.S-------7.
+.|F-----7|.
+.||OOOOO||.
+.||OOOOO||.
+.|L-7OF-J|.
+.|II|O|II|.
+.L--JOL--J.
+.....O.....
+In fact, there doesn't even need to be a full tile path to the outside for tiles to count as outside the loop - squeezing between pipes is also allowed! Here, I is still within the loop and O is still outside the loop:
+
+..........
+.S------7.
+.|F----7|.
+.||OOOO||.
+.||OOOO||.
+.|L-7F-J|.
+.|II||II|.
+.L--JL--J.
+..........
+In both of the above examples, 4 tiles are enclosed by the loop.
+
+Here's a larger example:
+
+.F----7F7F7F7F-7....
+.|F--7||||||||FJ....
+.||.FJ||||||||L7....
+FJL7L7LJLJ||LJ.L-7..
+L--J.L7...LJS7F-7L7.
+....F-J..F7FJ|L7L7L7
+....L7.F7||L7|.L7L7|
+.....|FJLJ|FJ|F7|.LJ
+....FJL-7.||.||||...
+....L---J.LJ.LJLJ...
+The above sketch has many random bits of ground, some of which are in the loop (I) and some of which are outside it (O):
+
+OF----7F7F7F7F-7OOOO
+O|F--7||||||||FJOOOO
+O||OFJ||||||||L7OOOO
+FJL7L7LJLJ||LJIL-7OO
+L--JOL7IIILJS7F-7L7O
+OOOOF-JIIF7FJ|L7L7L7
+OOOOL7IF7||L7|IL7L7|
+OOOOO|FJLJ|FJ|F7|OLJ
+OOOOFJL-7O||O||||OOO
+OOOOL---JOLJOLJLJOOO
+In this larger example, 8 tiles are enclosed by the loop.
+
+Any tile that isn't part of the main loop can count as being enclosed by the loop. Here's another example with many bits of junk pipe lying around that aren't connected to the main loop at all:
+
+FF7FSF7F7F7F7F7F---7
+L|LJ||||||||||||F--J
+FL-7LJLJ||||||LJL-77
+F--JF--7||LJLJ7F7FJ-
+L---JF-JLJ.||-FJLJJ7
+|F|F-JF---7F7-L7L|7|
+|FFJF7L7F-JF7|JL---7
+7-L-JL7||F7|L7F-7F7|
+L.L7LFJ|||||FJL7||LJ
+L7JLJL-JLJLJL--JLJ.L
+Here are just the tiles that are enclosed by the loop marked with I:
+
+FF7FSF7F7F7F7F7F---7
+L|LJ||||||||||||F--J
+FL-7LJLJ||||||LJL-77
+F--JF--7||LJLJIF7FJ-
+L---JF-JLJIIIIFJLJJ7
+|F|F-JF---7IIIL7L|7|
+|FFJF7L7F-JF7IIL---7
+7-L-JL7||F7|L7F-7F7|
+L.L7LFJ|||||FJL7||LJ
+L7JLJL-JLJLJL--JLJ.L
+In this last example, 10 tiles are enclosed by the loop.
+
+Figure out whether you have time to search for the nest by calculating the area within the loop. How many tiles are enclosed by the loop?
 */
 import 'package:characters/characters.dart';
+import 'package:collection/collection.dart';
 
 void main(List<String> args) {
   final input_ = lines.join();
@@ -103,32 +196,67 @@ void main(List<String> args) {
     y: startIndex ~/ lineLength,
   );
 
-  int steps = 0;
-  Point location = start;
+  List<(Point, String)> border = [(start, 'S')];
+  Point? previousLocation;
   do {
-    visitedLocations.add(location);
-
-    for (final (direction, newLocation) in location.adjacents()) {
-      if (visitedLocations.contains(newLocation)) {
-        if (newLocation == start && steps != 0) {
-          location = newLocation;
-        }
+    for (final (direction, newLocation) in border.last.$1.adjacents()) {
+      if (newLocation == previousLocation) {
         continue;
       }
 
-      final element = input_.elementAtLocation(location);
+      final element = input_.elementAtLocation(border.last.$1);
       final newElement = input_.elementAtLocation(newLocation);
       if (element == null || newElement == null) continue;
 
       if (!connected(direction, element, newElement)) continue;
 
-      steps++;
-      location = newLocation;
+      border.add((newLocation, newElement));
       break;
     }
-  } while (location != start);
+    previousLocation = border[border.length - 2].$1;
+  } while (border.last.$1 != start);
 
-  print((steps + 1) ~/ 2);
+  // TODO replace S with actual symbol
+
+  int total = 0;
+  for (var y = 0; y < lines.length; y++) {
+    for (var x = 0; x < lineLength; x++) {
+      final position = Point(x: x, y: y);
+      final element = border.firstWhereOrNull((e) => e.$1 == position)?.$2;
+      final isBorder = element != null;
+
+      if (isBorder) continue;
+
+      final elements = [];
+      int intersections = 0;
+      for (var i = 0; i < lineLength; i++) {
+        if (i == x) continue;
+
+        final position = Point(x: i, y: y);
+        final element = border.firstWhereOrNull((e) => e.$1 == position)?.$2;
+        final isBorder = element != null;
+        if (!isBorder) continue;
+
+        if (element == '|') {
+          intersections++;
+        } else {
+          elements.add(element);
+        }
+      }
+      for (var element in elements) {
+        if (element == '-') continue;
+
+        // TODO process elements in segments
+      }
+      elements.clear();
+
+      if (intersections.isOdd) {
+        total++;
+      }
+    }
+  }
+
+  print(total);
 }
 
 bool connected(Direction direction, String a, String b) {
@@ -223,18 +351,51 @@ class Point {
 
 enum Direction { north, south, east, west }
 
-final lines = input.split('\n');
+final lines = testInput.split('\n');
 final lineLength = lines.first.length;
-
-final visitedLocations = <Point>[];
 
 // spell-checker: disable
 const testInput = '''
--L|F7
-7S-7|
-L|7||
--L-J|
-L|-JF''';
+.F----7F7F7F7F-7....
+.|F--7||||||||FJ....
+.||.FJ||||||||L7....
+FJL7L7LJLJ||LJ.L-7..
+L--J.L7...LJS7F-7L7.
+....F-J..F7FJ|L7L7L7
+....L7.F7||L7|.L7L7|
+.....|FJLJ|FJ|F7|.LJ
+....FJL-7.||.||||...
+....L---J.LJ.LJLJ...''';
+
+// const testInput = '''
+// FF7FSF7F7F7F7F7F---7
+// L|LJ||||||||||||F--J
+// FL-7LJLJ||||||LJL-77
+// F--JF--7||LJLJ7F7FJ-
+// L---JF-JLJ.||-FJLJJ7
+// |F|F-JF---7F7-L7L|7|
+// |FFJF7L7F-JF7|JL---7
+// 7-L-JL7||F7|L7F-7F7|
+// L.L7LFJ|||||FJL7||LJ
+// L7JLJL-JLJLJL--JLJ.L''';
+
+// const testInput = '''
+// -L|F7
+// 7S-7|
+// L|7||
+// -L-J|
+// L|-JF''';
+
+// const testInput = '''
+// ...........
+// .S-------7.
+// .|F-----7|.
+// .||.....||.
+// .||.....||.
+// .|L-7.F-J|.
+// .|..|.|..|.
+// .L--J.L--J.
+// ...........''';
 
 // spell-checker: disable
 const input = '''
